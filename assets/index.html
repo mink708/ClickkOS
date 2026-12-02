@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ClickkOS v3</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { background: #000; color: #fff; font-family: sans-serif; height: 100vh; width: 100vw; overflow: hidden; display: flex; flex-direction: column; }
+  .nav { display: flex; background: #0d0d0d; border-bottom: 1px solid #222; }
+  .nav button { flex: 1; background: none; border: none; color: #777; padding: 9px 2px; font-size: 11px; font-weight: 700; }
+  .nav button.active { color: #00e5ff; border-bottom: 2px solid #00e5ff; }
+  .page { display: none; flex: 1; padding: 10px; flex-direction: column; justify-content: space-between; }
+  .page.active { display: flex; }
+  #time { font-size: 46px; font-weight: 700; text-align: center; color: #00e5ff; line-height: 1; }
+  .sub { text-align: center; font-size: 10px; color: #666; margin-top: 2px; }
+  .card { background: #111; border: 1px solid #222; border-radius: 10px; padding: 7px; font-size: 12px; }
+  #n-title { font-weight: 700; color: #4caf50; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #n-text { color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { display: flex; gap: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; align-content: center; }
+  .btn { flex: 1; background: #141414; color: #fff; border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px 4px; font-size: 12px; font-weight: 600; text-align: center; }
+  .btn:active { background: #00e5ff; color: #000; }
+  .exit { color: #ff8a8a; border-color: #4a1c1c; }
+  canvas { background: #080812; border: 1px solid #222; border-radius: 10px; width: 100%; flex: 1; }
+  #w-timer { font-size: 34px; font-weight: 700; text-align: center; color: #ff9800; }
+</style>
+</head>
+<body>
+
+  <div class="nav">
+    <button class="active" onclick="tab(0,this)">Home</button>
+    <button onclick="tab(1,this)">Apps</button>
+    <button onclick="tab(2,this)">Workout</button>
+    <button onclick="tab(3,this)">Dash</button>
+  </div>
+
+  <!-- PAGE 0: HOME -->
+  <div class="page active" id="p0">
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:#777;">
+      <span onclick="Android.openBatteryMode()">⚡ Saver</span>
+      <span id="batt">--%</span>
+    </div>
+    <div onclick="vibeTime()">
+      <div id="time">00:00</div>
+      <div class="sub" id="taptic-msg">Palm cover or tap clock for Taptic Time</div>
+    </div>
+    <div class="card" onclick="Android.openNotifAccess()">
+      <div id="n-title">Tap to enable alerts</div>
+      <div id="n-text">WhatsApp &amp; SMS show here</div>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="Android.mediaControl('prev')">⏮</button>
+      <button class="btn" onclick="Android.mediaControl('play')">⏯</button>
+      <button class="btn" onclick="Android.mediaControl('next')">⏭</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="btBtn" onclick="runBt()">BT Call</button>
+      <button class="btn exit" onclick="Android.exitToAndroid()">Android</button>
+    </div>
+  </div>
+
+  <!-- PAGE 1: APPS -->
+  <div class="page" id="p1">
+    <div class="grid">
+      <button class="btn" onclick="Android.launchApp('com.google.android.apps.maps','Google Maps')">🗺️ Maps</button>
+      <button class="btn" onclick="Android.launchApp('com.amazon.mp3','Prime Music')">🎵 Prime</button>
+      <button class="btn" onclick="Android.openCamera()">📷 Camera</button>
+      <button class="btn" onclick="Android.openRecorder()">🎙️ Record</button>
+    </div>
+    <button class="btn exit" style="flex:0;" onclick="Android.exitToAndroid()">Switch to Full Android</button>
+  </div>
+
+  <!-- PAGE 2: WORKOUTS -->
+  <div class="page" id="p2">
+    <div class="row">
+      <button class="btn" onclick="setW('Run', 10)">🏃 Run</button>
+      <button class="btn" onclick="setW('Gym', 7)">🏋️ Gym</button>
+      <button class="btn" onclick="setW('Walk', 4)">🚶 Walk</button>
+    </div>
+    <div>
+      <div id="w-name" style="text-align:center;color:#aaa;font-size:13px;">Run</div>
+      <div id="w-timer">00:00</div>
+      <div id="w-cal" style="text-align:center;color:#4caf50;font-size:13px;">0 kcal</div>
+    </div>
+    <div class="row">
+      <button class="btn" id="w-btn" onclick="toggleW()">Start</button>
+      <button class="btn" onclick="resetW()">Reset</button>
+    </div>
+  </div>
+
+  <!-- PAGE 3: GEOMETRY DASH MINI -->
+  <div class="page" id="p3">
+    <div style="display:flex;justify-content:space-between;font-size:12px;">
+      <span>Cube Dash</span>
+      <span id="g-score">Score: 0</span>
+    </div>
+    <canvas id="game" width="240" height="180"></canvas>
+    <div class="sub">Tap canvas to jump</div>
+  </div>
+
+<script>
+  function tab(i, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById('p' + i).classList.add('active');
+    el.classList.add('active');
+    gameActive = (i === 3);
+  }
+
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length >= 2) vibeTime();
+  });
+
+  function vibeTime() {
+    document.getElementById('taptic-msg').textContent = 'Buzzing time...';
+    if (window.Android) Android.vibrateTime();
+    setTimeout(() => document.getElementById('taptic-msg').textContent = 'Palm cover or tap clock for Taptic Time', 1800);
+  }
+
+  function refresh() {
+    const d = new Date();
+    document.getElementById('time').textContent =
+      String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+    if (window.Android) {
+      document.getElementById('n-title').textContent = Android.getNotifTitle();
+      document.getElementById('n-text').textContent = Android.getNotifText();
+      document.getElementById('btBtn').textContent = Android.getBtStatus();
+    }
+  }
+  function runBt() { if (window.Android) { Android.tryBtCalling(); setTimeout(refresh, 800); } }
+  setInterval(refresh, 5000); refresh();
+
+  if (navigator.getBattery) {
+    navigator.getBattery().then(b => {
+      const u = () => document.getElementById('batt').textContent = Math.round(b.level * 100) + '%';
+      u(); b.onlevelchange = u;
+    });
+  }
+
+  let wSec = 0, wInt = null, wRate = 10;
+  function setW(name, rate) { resetW(); wRate = rate; document.getElementById('w-name').textContent = name; }
+  function toggleW() {
+    const btn = document.getElementById('w-btn');
+    if (wInt) { clearInterval(wInt); wInt = null; btn.textContent = 'Resume'; }
+    else {
+      btn.textContent = 'Pause';
+      wInt = setInterval(() => {
+        wSec++;
+        document.getElementById('w-timer').textContent =
+          String(Math.floor(wSec/60)).padStart(2,'0') + ':' + String(wSec%60).padStart(2,'0');
+        document.getElementById('w-cal').textContent = Math.round((wSec/60) * wRate) + ' kcal';
+      }, 1000);
+    }
+  }
+  function resetW() {
+    clearInterval(wInt); wInt = null; wSec = 0;
+    document.getElementById('w-timer').textContent = '00:00';
+    document.getElementById('w-cal').textContent = '0 kcal';
+    document.getElementById('w-btn').textContent = 'Start';
+  }
+
+  const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+  let gameActive = false, py = 140, vy = 0, obsX = 260, score = 0, dead = false;
+  cv.addEventListener('pointerdown', () => {
+    if (dead) { dead = false; obsX = 260; score = 0; py = 140; vy = 0; }
+    else if (py >= 140) vy = -9.5;
+  });
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!gameActive) return;
+    ctx.fillStyle = '#080812'; ctx.fillRect(0, 0, 240, 180);
+    ctx.fillStyle = '#00e5ff'; ctx.fillRect(0, 160, 240, 3);
+    if (!dead) {
+      vy += 0.55; py = Math.min(140, py + vy);
+      obsX -= 3.8;
+      if (obsX < -20) { obsX = 250 + Math.random() * 60; score++; document.getElementById('g-score').textContent = 'Score: ' + score; }
+      if (obsX < 50 && obsX > 22 && py > 122) dead = true;
+    }
+    ctx.fillStyle = dead ? '#ff5252' : '#00e5ff';
+    ctx.fillRect(30, py, 20, 20);
+    ctx.fillStyle = '#ff9800';
+    ctx.beginPath(); ctx.moveTo(obsX, 160); ctx.lineTo(obsX + 10, 138); ctx.lineTo(obsX + 20, 160); ctx.fill();
+    if (dead) { ctx.fillStyle = '#fff'; ctx.font = '14px sans-serif'; ctx.fillText('Tap to Retry', 80, 90); }
+  }
+  loop();
+</script>
+</body>
+</html>
